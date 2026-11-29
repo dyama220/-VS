@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>熱画像判読トレーニング コントローラー</title>
+<title>【コントローラー】TIC熱画像判読トレーニング </title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -31,6 +31,15 @@ input[type=password]{width:100%;padding:10px 12px;border-radius:10px;border:1px 
 .go{width:100%;padding:12px;border-radius:12px;font-size:14px;font-weight:800;background:linear-gradient(90deg,#8b5cf6,#ec4899);box-shadow:0 4px 10px rgba(0,0,0,.3)}
 #status{text-align:center;font-size:12px;min-height:18px;color:#fde68a}
 .note{text-align:center;font-size:10px;color:rgba(255,255,255,.6)}
+.chint{font-size:11px;color:rgba(255,255,255,.85);line-height:1.6}
+.train{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.train b{font-size:14px;font-weight:700;display:block}
+.train .st{font-size:10px;color:rgba(255,255,255,.7)}
+.switch{position:relative;width:56px;height:30px;border-radius:99px;flex:none;background:linear-gradient(90deg,#8b5cf6,#ec4899);background-size:300% 100%;opacity:.45;transition:opacity .3s,box-shadow .3s}
+.switch .knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.4);transition:transform .3s}
+.switch.on{opacity:1;animation:trainShift 3s ease-in-out infinite;box-shadow:0 0 14px rgba(236,72,153,.7)}
+.switch.on .knob{transform:translateX(26px)}
+@keyframes trainShift{0%{background-position:0 50%}50%{background-position:100% 50%}100%{background-position:0 50%}}
 </style>
 </head>
 <body>
@@ -72,12 +81,25 @@ input[type=password]{width:100%;padding:10px 12px;border-radius:10px;border:1px 
     </div>
   </div>
 
+  <div class="glass">
+    <h3>🎨 カラーセレクト（ON／OFF）</h3>
+    <div class="train">
+      <div><b>色1</b><span class="st" id="c1State">ON</span></div>
+      <button id="c1Switch" class="switch on" role="switch" aria-checked="true" aria-label="色1" onclick="toggleFlag(1)"><span class="knob"></span></button>
+    </div>
+    <div class="train">
+      <div><b>色2</b><span class="st" id="c2State">OFF</span></div>
+      <button id="c2Switch" class="switch" role="switch" aria-checked="false" aria-label="色2" onclick="toggleFlag(2)"><span class="knob"></span></button>
+    </div>
+    <p class="chint">色の中身（色・上乗せ・許容幅）は、本体アプリで設定します。本体がカラーセレクトモードで、訓練モードがONのときに反映されます。</p>
+  </div>
+
   <div id="status"></div>
   <p class="note">※ 送信するのは温度の数値と合言葉のみです。訓練用の模擬値です。</p>
 </div>
 
 <script>
-const GAS_URL = "https://script.google.com/macros/s/AKfycbxMkPE4fmdnO68VWBJiraZ_IXQc5AaUpp564sUt2xedA4GIYPnutbjquIxlnwlh-aBwug/exec"; // ← GASをデプロイして発行されたURLを貼る（index.htmlと同じもの）
+const GAS_URL = ""; // ← GASをデプロイして発行されたURLを貼る（index.htmlと同じもの）
 const $ = id => document.getElementById(id);
 let timer = null;
 
@@ -117,6 +139,52 @@ function preset(t, m, b){
   showVals(); sendNow();
 }
 ['sTop','sMid','sBot'].forEach(id => $(id).addEventListener('input', queueSend));
+// ===== カラーセレクト 色1・色2 の ON/OFF =====
+let flag1 = true, flag2 = false; // 本体の初期状態（色1は常時ON、色2はOFF）
+function showFlags(){
+  [[1, flag1], [2, flag2]].forEach(([n, on]) => {
+    const sw = $('c' + n + 'Switch');
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    $('c' + n + 'State').innerText = on ? 'ON' : 'OFF';
+  });
+}
+async function sendFlags(){
+  if (!GAS_URL) { setStatus("GAS_URLが未設定です"); return false; }
+  const pass = $('pass').value;
+  if (!pass) { setStatus("合言葉を入力してください"); return false; }
+  setStatus("送信中...");
+  try {
+    const r = await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ pass, c1: flag1 ? 1 : 0, c2: flag2 ? 1 : 0 }) });
+    const d = await r.json();
+    if (d.ok) { setStatus("✔ 送信しました " + new Date().toLocaleTimeString("ja-JP")); return true; }
+    setStatus(d.error === "auth" ? "✖ 合言葉が違います" : "✖ 送信に失敗しました（" + d.error + "）");
+    return false;
+  } catch (e) {
+    console.error(e);
+    setStatus("✖ 通信エラー。電波とGAS_URLを確認してください");
+    return false;
+  }
+}
+async function toggleFlag(n){
+  const prev = [flag1, flag2];
+  if (n === 1) flag1 = !flag1; else flag2 = !flag2;
+  showFlags();
+  const ok = await sendFlags();
+  if (!ok) { [flag1, flag2] = prev; showFlags(); } // 送れなかったときは元に戻す
+}
+// 起動時：すでに保存されているON/OFFがあれば読み込む
+(async () => {
+  if (!GAS_URL) return;
+  try {
+    const r = await fetch(GAS_URL + "?t=" + Date.now(), { cache: "no-store" });
+    const d = await r.json();
+    if (d.c1 != null) flag1 = Number(d.c1) === 1;
+    if (d.c2 != null) flag2 = Number(d.c2) === 1;
+    showFlags();
+  } catch (e) { /* 読み込めなくても、そのまま使える */ }
+})();
+
 showVals();
 </script>
 </body>
