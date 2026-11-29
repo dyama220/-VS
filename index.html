@@ -59,6 +59,21 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
 .switch.on{opacity:1;animation:trainShift 3s ease-in-out infinite;box-shadow:0 0 14px rgba(236,72,153,.7)}
 .switch.on .knob{transform:translateX(26px)}
 @keyframes trainShift{0%{background-position:0 50%}50%{background-position:100% 50%}100%{background-position:0 50%}}
+.back-title{position:absolute;top:8px;left:12px;z-index:5;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.3)}
+#titleScreen{justify-content:space-between;z-index:15}
+#titleMenu{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;margin:8px 0}
+#colorScreen{z-index:15;overflow-y:auto;gap:12px;padding:16px}
+#colorScreen h2{font-size:16px;font-weight:800}
+.ctop{display:flex;align-items:center;gap:12px}
+#colorCanvas{width:100%;aspect-ratio:4/3;border-radius:12px;border:2px solid #334155;background:#000;touch-action:none;flex:none}
+.chint{font-size:11px;color:rgba(255,255,255,.85);line-height:1.6}
+.crow{display:flex;align-items:center;gap:10px}
+.crow input[type=color]{width:44px;height:44px;padding:0;border:2px solid rgba(255,255,255,.5);border-radius:10px;background:none;flex:none}
+#colorStatus{font-size:12px;color:#fde68a;min-height:16px;text-align:center}
+#color2State{font-size:10px;color:rgba(255,255,255,.7)}
+#color2Body{display:flex;flex-direction:column;gap:12px}
+.vcs{display:flex;justify-content:space-around;align-items:center;gap:12px;padding:14px 4px 4px;flex:none}
+.vcs-item{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
 /* Custom Thermalタブ：内容が画面に収まらないときにスクロールできるようにする（収まるときは従来どおり中央寄せ） */
 #customTabContent{min-height:0;overflow-y:auto;justify-content:flex-start;-webkit-overflow-scrolling:touch}
 #customTabContent>:first-child{margin-top:auto}
@@ -122,8 +137,80 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
 
 <div class="app">
 
+  <!-- ===== TITLE ===== -->
+  <div id="titleScreen" class="screen">
+    <div class="head">
+      <div class="logo">🥽</div>
+      <h1>熱画像判読トレーニング</h1>
+      <p class="sub">消防隊員向け サーモグラフィ（TIC）解釈学習</p>
+    </div>
+    <div id="titleMenu">
+      <button class="card glass" onclick="startStandard()">
+        <div class="row"><span class="tag t-cyan">STANDARD</span></div>
+        <h3>スタンダードモード</h3>
+        <p>従来どおりのモード。プリセットやカスタムで、熱画像を表示します。</p>
+      </button>
+      <button class="card glass" onclick="openColorScreen()">
+        <div class="row"><span class="tag t-purple">COLOR SELECT</span></div>
+        <h3>カラーセレクトモード</h3>
+        <p>指定した色（例：肌色）の部分に温度を上乗せして、見つけやすくします。</p>
+      </button>
+    </div>
+    <p class="note">※ 本アプリは訓練用です。実際の災害現場の判断には使用しないでください。色による表示は簡易的な演出であり、人の検出を保証するものではありません。</p>
+  </div>
+
+  <!-- ===== COLOR SELECT ===== -->
+  <div id="colorScreen" class="screen hidden">
+    <div class="ctop">
+      <button class="sbtn" onclick="leaveColorScreen('title')"><span style="color:#22d3ee">←</span> 戻る</button>
+      <h2>カラーセレクト</h2>
+    </div>
+    <canvas id="colorCanvas" width="240" height="180"></canvas>
+    <p class="chint">映像の対象（例：肌）をタップすると、その色を拾います。赤く染まる範囲が、反応する部分です。</p>
+    <div class="tabs">
+      <button id="pickT1" class="tab active" onclick="setPickTarget(1)">スポイト：色1に入れる</button>
+      <button id="pickT2" class="tab" onclick="setPickTarget(2)">色2に入れる</button>
+    </div>
+    <div class="chint"><b>色1</b></div>
+    <div class="crow">
+      <input type="color" id="colorPick" value="#e0b090" oninput="onColorPick(this.value)">
+      <span class="chint">選択中の色（タップして、パレットから選ぶこともできます）</span>
+    </div>
+    <div>
+      <div class="srow"><b>その色の温度の上乗せ:</b><span id="colorBoostVal">+60°C</span></div>
+      <input type="range" id="colorBoost" min="0" max="300" value="60" oninput="updateColorSliders()">
+    </div>
+    <div>
+      <div class="srow"><b>許容幅（似た色まで反応）:</b><span id="colorTolVal">7</span></div>
+      <input type="range" id="colorTol" min="1" max="25" value="7" oninput="updateColorSliders()">
+    </div>
+    <div class="train">
+      <div><b>色2</b><span id="color2State">OFF</span></div>
+      <button id="color2Switch" class="switch" role="switch" aria-checked="false" aria-label="色2" onclick="toggleColor2()"><span class="knob"></span></button>
+    </div>
+    <div id="color2Body" class="hidden">
+      <p class="chint">色2に反応する範囲は、水色で染まります。</p>
+      <div class="crow">
+        <input type="color" id="colorPick2" value="#e0b090" oninput="onColorPick2(this.value)">
+        <span class="chint">色2（タップして、パレットから選ぶこともできます）</span>
+      </div>
+      <div>
+        <div class="srow"><b>色2の温度の上乗せ:</b><span id="colorBoost2Val">+60°C</span></div>
+        <input type="range" id="colorBoost2" min="0" max="300" value="60" oninput="updateColor2Sliders()">
+      </div>
+      <div>
+        <div class="srow"><b>色2の許容幅:</b><span id="colorTol2Val">7</span></div>
+        <input type="range" id="colorTol2" min="1" max="25" value="7" oninput="updateColor2Sliders()">
+      </div>
+    </div>
+    <div id="colorStatus"></div>
+    <button class="go" onclick="confirmColor()">✔ 決定</button>
+    <p class="note">※ 端末のカメラによって、色の出方は異なります。</p>
+  </div>
+
   <!-- ===== HOME ===== -->
   <div id="homeScreen" class="screen">
+    <button class="back-title" onclick="backToTitle()">← タイトルへ</button>
     <div class="head">
       <div class="logo">🥽</div>
       <h1>熱画像判読トレーニング</h1>
@@ -220,6 +307,11 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
       <p id="analysisText">解析テキスト</p>
       <div><span class="tl">【推奨戦術行動】</span><div id="tacticsList"></div></div>
     </div>
+
+    <div id="viewColorSwitches" class="vcs hidden">
+      <div class="vcs-item"><span>色1</span><button id="vSw1" class="switch on" role="switch" aria-checked="true" aria-label="色1" onclick="toggleColor1View()"><span class="knob"></span></button></div>
+      <div class="vcs-item"><span>色2</span><button id="vSw2" class="switch" role="switch" aria-checked="false" aria-label="色2" onclick="toggleColor2View()"><span class="knob"></span></button></div>
+    </div>
   </div>
 
 </div>
@@ -251,9 +343,161 @@ let paletteMode = 0;
 let targetPitch = 0, currentPitch = 0, sensorOn = false;
 const $ = id => document.getElementById(id);
 
+// ===== タイトル／カラーセレクトモード =====
+let colorMode = false, colorPreviewOn = false, lastColorTick = 0;
+let colorCb = 0, colorCr = 0, colorTol = 0.07, colorBoost = 60;
+let color2On = false, color2Cb = 0, color2Cr = 0, color2Tol = 0.07, color2Boost = 60, pickTarget = 1;
+
+function rgbToCbCr(r, g, b){
+  r /= 255; g /= 255; b /= 255;
+  return [-0.168736 * r - 0.331264 * g + 0.5 * b, 0.5 * r - 0.418688 * g - 0.081312 * b];
+}
+function onColorPick(hex){
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  [colorCb, colorCr] = rgbToCbCr(r, g, b);
+}
+function setPickedColor(r, g, b){
+  [colorCb, colorCr] = rgbToCbCr(r, g, b);
+  const h = n => Math.round(n).toString(16).padStart(2, '0');
+  document.getElementById('colorPick').value = '#' + h(r) + h(g) + h(b);
+}
+function updateColorSliders(){
+  colorBoost = +document.getElementById('colorBoost').value;
+  colorTol = +document.getElementById('colorTol').value / 100;
+  document.getElementById('colorBoostVal').innerText = '+' + colorBoost + '°C';
+  document.getElementById('colorTolVal').innerText = document.getElementById('colorTol').value;
+}
+function hex2(n){ return Math.round(n).toString(16).padStart(2, '0'); }
+function onColorPick2(hex){
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  [color2Cb, color2Cr] = rgbToCbCr(r, g, b);
+}
+function updateColor2Sliders(){
+  color2Boost = +document.getElementById('colorBoost2').value;
+  color2Tol = +document.getElementById('colorTol2').value / 100;
+  document.getElementById('colorBoost2Val').innerText = '+' + color2Boost + '°C';
+  document.getElementById('colorTol2Val').innerText = document.getElementById('colorTol2').value;
+}
+function toggleColor2(){
+  color2On = !color2On;
+  const sw = document.getElementById('color2Switch');
+  sw.classList.toggle('on', color2On);
+  sw.setAttribute('aria-checked', color2On ? 'true' : 'false');
+  document.getElementById('color2State').innerText = color2On ? 'ON' : 'OFF';
+  document.getElementById('color2Body').classList.toggle('hidden', !color2On);
+  if (!color2On && pickTarget === 2) setPickTarget(1);
+  syncViewSwitches();
+}
+function setPickTarget(n){
+  if (n === 2 && !color2On) toggleColor2();
+  pickTarget = n;
+  document.getElementById('pickT1').classList.toggle('active', n === 1);
+  document.getElementById('pickT2').classList.toggle('active', n === 2);
+}
+// スポイトで拾った色を、選択中の入れ先（色1／色2）へ反映
+function setPickedColorTarget(r, g, b){
+  if (pickTarget === 2) {
+    [color2Cb, color2Cr] = rgbToCbCr(r, g, b);
+    document.getElementById('colorPick2').value = '#' + hex2(r) + hex2(g) + hex2(b);
+  } else {
+    setPickedColor(r, g, b);
+  }
+}
+let color1On = true; // 色1のON/OFF（初期はON）
+function syncViewSwitches(){
+  [[1, color1On], [2, color2On]].forEach(([n, on]) => {
+    const sw = document.getElementById('vSw' + n);
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+function setColor1(on){ color1On = on; syncViewSwitches(); }
+function setColor2(on){ if (color2On !== on) toggleColor2(); }
+function toggleColor1View(){ setColor1(!color1On); }
+function toggleColor2View(){ toggleColor2(); }
+function applyColorUniforms(){
+  const u = thermalMaterial.uniforms;
+  u.uColorOn.value = (colorMode && effColor1()) ? 1 : 0;
+  u.uColorCb.value = colorCb;
+  u.uColorCr.value = colorCr;
+  u.uColorTol.value = colorTol;
+  u.uColorBoost.value = colorBoost;
+  u.uColor2On.value = (colorMode && effColor2()) ? 1 : 0;
+  u.uColor2Cb.value = color2Cb;
+  u.uColor2Cr.value = color2Cr;
+  u.uColor2Tol.value = color2Tol;
+  u.uColor2Boost.value = color2Boost;
+}
+function showScreen(name){
+  ['home', 'title', 'color'].forEach(n => document.getElementById(n + 'Screen').classList.toggle('hidden', n !== name));
+}
+function startStandard(){ colorMode = false; showScreen('home'); }
+function backToTitle(){ showScreen('title'); }
+function openColorScreen(){
+  showScreen('color');
+  colorPreviewOn = true;
+  document.getElementById('colorStatus').innerText = 'カメラ接続中...';
+  startCamera().then(ok => {
+    document.getElementById('colorStatus').innerText = ok ? '' : 'カメラを許可してください';
+  });
+  requestAnimationFrame(colorLoop);
+}
+function leaveColorScreen(to){ colorPreviewOn = false; stopCamera(); showScreen(to); }
+function confirmColor(){ colorMode = true; leaveColorScreen('home'); }
+
+// プレビュー：映像を描画し、反応する範囲を赤く染める
+function colorLoop(ts){
+  if (!colorPreviewOn) return;
+  requestAnimationFrame(colorLoop);
+  if (ts - lastColorTick < 60) return;
+  lastColorTick = ts;
+  const v = document.getElementById('cameraVideo');
+  if (!v.videoWidth) return;
+  const cc = document.getElementById('colorCanvas');
+  const ctx = cc.getContext('2d', { willReadFrequently: true });
+  const w = cc.width, h = cc.height;
+  ctx.drawImage(v, 0, 0, w, h);
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const th = colorTol * 0.8;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    const cb = -0.168736 * r - 0.331264 * g + 0.5 * b, cr = 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (y > 0.12 && Math.hypot(cb - colorCb, cr - colorCr) < th) {
+      d[i] = d[i] * 0.4 + 255 * 0.6; d[i + 1] = d[i + 1] * 0.4 + 40 * 0.6; d[i + 2] = d[i + 2] * 0.4 + 80 * 0.6;
+    } else if (color2On && y > 0.12 && Math.hypot(cb - color2Cb, cr - color2Cr) < color2Tol * 0.8) {
+      d[i] = d[i] * 0.4 + 30 * 0.6; d[i + 1] = d[i + 1] * 0.4 + 200 * 0.6; d[i + 2] = d[i + 2] * 0.4 + 255 * 0.6;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// スポイト：タップした位置の色を拾う（未加工の映像から5×5を平均）
+document.getElementById('colorCanvas').addEventListener('pointerdown', e => {
+  const v = document.getElementById('cameraVideo');
+  if (!v.videoWidth) return;
+  const cc = document.getElementById('colorCanvas');
+  const rect = cc.getBoundingClientRect();
+  const x = Math.max(2, Math.min(cc.width - 3, Math.floor((e.clientX - rect.left) / rect.width * cc.width)));
+  const y = Math.max(2, Math.min(cc.height - 3, Math.floor((e.clientY - rect.top) / rect.height * cc.height)));
+  const tmp = document.createElement('canvas');
+  tmp.width = cc.width; tmp.height = cc.height;
+  const t = tmp.getContext('2d', { willReadFrequently: true });
+  t.drawImage(v, 0, 0, tmp.width, tmp.height);
+  const px = t.getImageData(x - 2, y - 2, 5, 5).data;
+  let r = 0, g = 0, b = 0, n = px.length / 4;
+  for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
+  setPickedColorTarget(r / n, g / n, b / n);
+});
+
 // ===== 訓練モード（コントローラーからの温度を反映） =====
-const GAS_URL = "https://script.google.com/macros/s/AKfycbxMkPE4fmdnO68VWBJiraZ_IXQc5AaUpp564sUt2xedA4GIYPnutbjquIxlnwlh-aBwug/exec"; // ← GASをデプロイして発行されたURLを貼る
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwws_tiDpyPJHWeQU3i36VeV7cr_EUHNfwr61dPeWCXSbsykPCyK3U2b-rVvdygoz-BiA/exec"; // ← GASをデプロイして発行されたURLを貼る
 let trainingOn = false, trainTimer = null, lastStamp = 0, remoteTemps = null;
+let lastColorStamp = 0, remoteColor = null; // コントローラーからの色1・色2のON/OFF
+
+// 実際に効かせる色1・色2のON/OFF（本体のスイッチとコントローラーのうち、あとから操作したほうが反映される）
+function effColor1(){ return color1On; }
+function effColor2(){ return color2On; }
 
 function setTrainStatus(t){ $('trainStatus').innerText = t; }
 
@@ -268,6 +512,12 @@ async function pollTraining(){
   try {
     const r = await fetch(GAS_URL + "?t=" + Date.now(), { cache: "no-store" });
     const d = await r.json();
+    if (d && d.cupdated && d.cupdated !== lastColorStamp) {
+      lastColorStamp = d.cupdated;
+      remoteColor = { c1: d.c1 == null ? null : Number(d.c1), c2: d.c2 == null ? null : Number(d.c2) };
+      if (remoteColor.c1 !== null) setColor1(remoteColor.c1 === 1);
+      if (remoteColor.c2 !== null) setColor2(remoteColor.c2 === 1);
+    }
     if (d && d.updated && d.updated !== lastStamp) {
       lastStamp = d.updated;
       remoteTemps = { topTemp: d.top, midTemp: d.mid, botTemp: d.bot };
@@ -355,7 +605,17 @@ function initThreeVR(){
         uPaletteMode: { value: 0 },
         uPitch: { value: 0 },
         uVFov: { value: 70 * Math.PI / 180 },
-        uRange: { value: 50 * Math.PI / 180 }
+        uRange: { value: 50 * Math.PI / 180 },
+        uColorOn: { value: 0 },
+        uColorCb: { value: 0 },
+        uColorCr: { value: 0 },
+        uColorTol: { value: 0.07 },
+        uColorBoost: { value: 60 },
+        uColor2On: { value: 0 },
+        uColor2Cb: { value: 0 },
+        uColor2Cr: { value: 0 },
+        uColor2Tol: { value: 0.07 },
+        uColor2Boost: { value: 60 }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -373,6 +633,16 @@ function initThreeVR(){
         uniform float uPitch;
         uniform float uVFov;
         uniform float uRange;
+        uniform float uColorOn;
+        uniform float uColorCb;
+        uniform float uColorCr;
+        uniform float uColorTol;
+        uniform float uColorBoost;
+        uniform float uColor2On;
+        uniform float uColor2Cb;
+        uniform float uColor2Cr;
+        uniform float uColor2Tol;
+        uniform float uColor2Boost;
         varying vec2 vUv;
 
         vec3 palette0(float t) {
@@ -412,7 +682,16 @@ function initThreeVR(){
             baseTemp = mix(uMidTemp, uBotTemp, smoothstep(0.0, 1.0, -h));
           }
 
-          float pixelTemp = max(15.0, baseTemp * (0.5 + luma * 1.0) + luma * 60.0);
+          // カラーセレクト：指定色（明るさを除いた色味で比較）に近い部分へ温度を上乗せ
+          float cb = -0.168736 * color.r - 0.331264 * color.g + 0.5 * color.b;
+          float cr = 0.5 * color.r - 0.418688 * color.g - 0.081312 * color.b;
+          float cd = length(vec2(cb - uColorCb, cr - uColorCr));
+          float cmask = (1.0 - smoothstep(uColorTol * 0.6, uColorTol, cd)) * smoothstep(0.08, 0.2, luma) * uColorOn;
+          // 色2も同様に判定。両方に当たる場所は、大きいほうの上乗せだけを使う
+          float cd2 = length(vec2(cb - uColor2Cb, cr - uColor2Cr));
+          float cmask2 = (1.0 - smoothstep(uColor2Tol * 0.6, uColor2Tol, cd2)) * smoothstep(0.08, 0.2, luma) * uColor2On;
+          float boost = max(cmask * uColorBoost, cmask2 * uColor2Boost);
+          float pixelTemp = max(15.0, baseTemp * (0.5 + luma * 1.0) + luma * 60.0) + boost;
           gl_FragColor = vec4(tempToColor(pixelTemp), 1.0);
         }`,
       side: THREE.DoubleSide
@@ -428,6 +707,7 @@ function initThreeVR(){
       currentPitch += (targetPitch - currentPitch) * 0.2;
       thermalMaterial.uniforms.uPitch.value = currentPitch * Math.PI / 180;
       updateCenterTemp();
+      applyColorUniforms();
       if (sensorOn) updatePitchUI();
       renderer.render(scene, camera);
     })();
@@ -440,6 +720,36 @@ function initThreeVR(){
   }
 }
 
+// 画面中央の映像の色に応じた、上乗せ温度（色1・色2のうち大きいほう）。ちらつき防止のため、少しなめらかに変化させる
+let centerMaskSmooth = 0, centerSampleCanvas = null;
+function centerColorMask(){
+  let target = 0;
+  const v = document.getElementById('cameraVideo');
+  if (v && v.videoWidth) {
+    if (!centerSampleCanvas) { centerSampleCanvas = document.createElement('canvas'); centerSampleCanvas.width = 8; centerSampleCanvas.height = 8; }
+    const ctx = centerSampleCanvas.getContext('2d', { willReadFrequently: true });
+    const sw = v.videoWidth * 0.08, sh = v.videoHeight * 0.08;
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, 8, 8);
+    const d = ctx.getImageData(0, 0, 8, 8).data;
+    let r = 0, g = 0, b = 0;
+    const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    r /= n * 255; g /= n * 255; b /= n * 255;
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    const cb = -0.168736 * r - 0.331264 * g + 0.5 * b, cr = 0.5 * r - 0.418688 * g - 0.081312 * b;
+    const dist = Math.hypot(cb - colorCb, cr - colorCr);
+    const ss = (a, bb, x) => { const t = Math.max(0, Math.min(1, (x - a) / (bb - a))); return t * t * (3 - 2 * t); };
+    const lm = ss(0.08, 0.2, luma);
+    target = effColor1() ? (1 - ss(colorTol * 0.6, colorTol, dist)) * lm * colorBoost : 0;
+    if (effColor2()) {
+      const d2 = Math.hypot(cb - color2Cb, cr - color2Cr);
+      target = Math.max(target, (1 - ss(color2Tol * 0.6, color2Tol, d2)) * lm * color2Boost);
+    }
+  }
+  centerMaskSmooth += (target - centerMaskSmooth) * 0.25;
+  return centerMaskSmooth;
+}
+
 // 画面中央の模擬温度（シェーダーの高さ補間と同じ式。範囲は uRange を共用）
 function updateCenterTemp(){
   const u = thermalMaterial.uniforms;
@@ -447,7 +757,7 @@ function updateCenterTemp(){
   const k = Math.abs(h), sm = k * k * (3 - 2 * k);
   const to = h >= 0 ? u.uTopTemp.value : u.uBotTemp.value;
   const t = u.uMidTemp.value + (to - u.uMidTemp.value) * sm;
-  $('centerTemp').textContent = Math.round(t);
+  $('centerTemp').textContent = Math.round(t + (colorMode ? centerColorMask() : 0));
 }
 
 function resizeVR(){
@@ -498,6 +808,8 @@ function updateUniforms(){
 
 function openViewScreen(){
   requestSensor(); // タップ直後に呼ぶ（iOS対策）
+  document.getElementById('viewColorSwitches').classList.toggle('hidden', !colorMode);
+  syncViewSwitches();
   if (trainingOn && remoteTemps) currentData = Object.assign({}, currentData, remoteTemps);
   updateViewUI();
   $('viewScreen').classList.add('open');
@@ -585,6 +897,12 @@ function renderGradientLegendBar(){
 }
 
 window.onload = renderGradientLegendBar;
+
+setPickedColor(224, 176, 144); // 初期色：肌色
+updateColorSliders();
+onColorPick2('#e0b090'); // 色2の初期色：肌色（初期状態はOFF）
+updateColor2Sliders();
+showScreen('title');
 </script>
 </body>
 </html>
