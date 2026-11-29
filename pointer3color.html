@@ -72,6 +72,8 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
 #colorStatus{font-size:12px;color:#fde68a;min-height:16px;text-align:center}
 #color2State{font-size:10px;color:rgba(255,255,255,.7)}
 #color2Body{display:flex;flex-direction:column;gap:12px}
+.vcs{display:flex;justify-content:space-around;align-items:center;gap:12px;padding:14px 4px 4px;flex:none}
+.vcs-item{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
 /* Custom Thermalタブ：内容が画面に収まらないときにスクロールできるようにする（収まるときは従来どおり中央寄せ） */
 #customTabContent{min-height:0;overflow-y:auto;justify-content:flex-start;-webkit-overflow-scrolling:touch}
 #customTabContent>:first-child{margin-top:auto}
@@ -203,6 +205,7 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
     </div>
     <div id="colorStatus"></div>
     <button class="go" onclick="confirmColor()">✔ 決定</button>
+    <p class="note">※ 端末のカメラによって、色の出方は異なります。</p>
   </div>
 
   <!-- ===== HOME ===== -->
@@ -304,6 +307,11 @@ input[type=range]{width:100%;height:8px;cursor:pointer}
       <p id="analysisText">解析テキスト</p>
       <div><span class="tl">【推奨戦術行動】</span><div id="tacticsList"></div></div>
     </div>
+
+    <div id="viewColorSwitches" class="vcs hidden">
+      <div class="vcs-item"><span>色1</span><button id="vSw1" class="switch on" role="switch" aria-checked="true" aria-label="色1" onclick="toggleColor1View()"><span class="knob"></span></button></div>
+      <div class="vcs-item"><span>色2</span><button id="vSw2" class="switch" role="switch" aria-checked="false" aria-label="色2" onclick="toggleColor2View()"><span class="knob"></span></button></div>
+    </div>
   </div>
 
 </div>
@@ -378,6 +386,7 @@ function toggleColor2(){
   document.getElementById('color2State').innerText = color2On ? 'ON' : 'OFF';
   document.getElementById('color2Body').classList.toggle('hidden', !color2On);
   if (!color2On && pickTarget === 2) setPickTarget(1);
+  syncViewSwitches();
 }
 function setPickTarget(n){
   if (n === 2 && !color2On) toggleColor2();
@@ -394,14 +403,26 @@ function setPickedColorTarget(r, g, b){
     setPickedColor(r, g, b);
   }
 }
+let color1On = true; // 色1のON/OFF（初期はON）
+function syncViewSwitches(){
+  [[1, color1On], [2, color2On]].forEach(([n, on]) => {
+    const sw = document.getElementById('vSw' + n);
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+function setColor1(on){ color1On = on; syncViewSwitches(); }
+function setColor2(on){ if (color2On !== on) toggleColor2(); }
+function toggleColor1View(){ setColor1(!color1On); }
+function toggleColor2View(){ toggleColor2(); }
 function applyColorUniforms(){
   const u = thermalMaterial.uniforms;
-  u.uColorOn.value = colorMode ? 1 : 0;
+  u.uColorOn.value = (colorMode && effColor1()) ? 1 : 0;
   u.uColorCb.value = colorCb;
   u.uColorCr.value = colorCr;
   u.uColorTol.value = colorTol;
   u.uColorBoost.value = colorBoost;
-  u.uColor2On.value = (colorMode && color2On) ? 1 : 0;
+  u.uColor2On.value = (colorMode && effColor2()) ? 1 : 0;
   u.uColor2Cb.value = color2Cb;
   u.uColor2Cr.value = color2Cr;
   u.uColor2Tol.value = color2Tol;
@@ -472,6 +493,11 @@ document.getElementById('colorCanvas').addEventListener('pointerdown', e => {
 // ===== 訓練モード（コントローラーからの温度を反映） =====
 const GAS_URL = ""; // ← GASをデプロイして発行されたURLを貼る
 let trainingOn = false, trainTimer = null, lastStamp = 0, remoteTemps = null;
+let lastColorStamp = 0, remoteColor = null; // コントローラーからの色1・色2のON/OFF
+
+// 実際に効かせる色1・色2のON/OFF（本体のスイッチとコントローラーのうち、あとから操作したほうが反映される）
+function effColor1(){ return color1On; }
+function effColor2(){ return color2On; }
 
 function setTrainStatus(t){ $('trainStatus').innerText = t; }
 
@@ -486,6 +512,12 @@ async function pollTraining(){
   try {
     const r = await fetch(GAS_URL + "?t=" + Date.now(), { cache: "no-store" });
     const d = await r.json();
+    if (d && d.cupdated && d.cupdated !== lastColorStamp) {
+      lastColorStamp = d.cupdated;
+      remoteColor = { c1: d.c1 == null ? null : Number(d.c1), c2: d.c2 == null ? null : Number(d.c2) };
+      if (remoteColor.c1 !== null) setColor1(remoteColor.c1 === 1);
+      if (remoteColor.c2 !== null) setColor2(remoteColor.c2 === 1);
+    }
     if (d && d.updated && d.updated !== lastStamp) {
       lastStamp = d.updated;
       remoteTemps = { topTemp: d.top, midTemp: d.mid, botTemp: d.bot };
@@ -708,8 +740,8 @@ function centerColorMask(){
     const dist = Math.hypot(cb - colorCb, cr - colorCr);
     const ss = (a, bb, x) => { const t = Math.max(0, Math.min(1, (x - a) / (bb - a))); return t * t * (3 - 2 * t); };
     const lm = ss(0.08, 0.2, luma);
-    target = (1 - ss(colorTol * 0.6, colorTol, dist)) * lm * colorBoost;
-    if (color2On) {
+    target = effColor1() ? (1 - ss(colorTol * 0.6, colorTol, dist)) * lm * colorBoost : 0;
+    if (effColor2()) {
       const d2 = Math.hypot(cb - color2Cb, cr - color2Cr);
       target = Math.max(target, (1 - ss(color2Tol * 0.6, color2Tol, d2)) * lm * color2Boost);
     }
@@ -776,6 +808,8 @@ function updateUniforms(){
 
 function openViewScreen(){
   requestSensor(); // タップ直後に呼ぶ（iOS対策）
+  document.getElementById('viewColorSwitches').classList.toggle('hidden', !colorMode);
+  syncViewSwitches();
   if (trainingOn && remoteTemps) currentData = Object.assign({}, currentData, remoteTemps);
   updateViewUI();
   $('viewScreen').classList.add('open');
