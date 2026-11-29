@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
-<title>【コントローラー】TIC熱画像判読トレーニング </title>
+<title>【コントローラー】熱画像判読トレーニング </title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -40,6 +40,8 @@ input[type=password]{width:100%;padding:10px 12px;border-radius:10px;border:1px 
 .switch.on{opacity:1;animation:trainShift 3s ease-in-out infinite;box-shadow:0 0 14px rgba(236,72,153,.7)}
 .switch.on .knob{transform:translateX(26px)}
 @keyframes trainShift{0%{background-position:0 50%}50%{background-position:100% 50%}100%{background-position:0 50%}}
+/* 内容が画面より長いとき、上が切れて見えなくなるのを防ぐ（上から表示し、下へスクロールできるようにする） */
+body{align-items:flex-start}
 </style>
 </head>
 <body>
@@ -99,7 +101,7 @@ input[type=password]{width:100%;padding:10px 12px;border-radius:10px;border:1px 
 </div>
 
 <script>
-const GAS_URL = ""; // ← GASをデプロイして発行されたURLを貼る（index.htmlと同じもの）
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwws_tiDpyPJHWeQU3i36VeV7cr_EUHNfwr61dPeWCXSbsykPCyK3U2b-rVvdygoz-BiA/exec"; // ← GASをデプロイして発行されたURLを貼る（index.htmlと同じもの）
 const $ = id => document.getElementById(id);
 let timer = null;
 
